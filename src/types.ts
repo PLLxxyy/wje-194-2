@@ -37,6 +37,18 @@ export interface DailyRecord {
   avgSatisfaction: number;
 }
 
+export type AchievementCategory = 'revenue' | 'topping' | 'shop';
+
+export interface Achievement {
+  id: string;
+  name: string;
+  description: string;
+  category: AchievementCategory;
+  target: number;
+  reward: number;
+  icon: string;
+}
+
 export interface GameState {
   gold: number;
   day: number;
@@ -49,6 +61,7 @@ export interface GameState {
   history: DailyRecord[];
   reviews: OrderResult[];
   lastPlayTime: number;
+  unlockedAchievements: string[];
 }
 
-export type Page = 'shop' | 'making' | 'upgrade' | 'stats';
+export type Page = 'shop' | 'making' | 'upgrade' | 'stats' | 'achievements';

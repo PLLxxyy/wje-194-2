@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
-import { GameState, Order, MadeDrink, OrderResult, Page, Topping, DailyRecord } from './types';
-import { DEFAULT_STATE, SHOP_UPGRADES } from './constants';
+import { GameState, Order, MadeDrink, OrderResult, Page, Topping, DailyRecord, Achievement } from './types';
+import { DEFAULT_STATE, SHOP_UPGRADES, ACHIEVEMENTS } from './constants';
 import { generateDayOrders, evaluateDrink, isOrderExpired } from './gameLogic';
 
 const STORAGE_KEY = 'bubble_tea_shop_save';
@@ -39,6 +39,8 @@ interface GameContextType {
   lastResult: OrderResult | null;
   setLastResult: (r: OrderResult | null) => void;
   resetGame: () => void;
+  achievementPopup: Achievement | null;
+  dismissAchievement: () => void;
 }
 
 const GameContext = createContext<GameContextType | null>(null);
@@ -56,7 +58,10 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   const [toast, setToast] = useState<string | null>(null);
   const [goldFlash, setGoldFlash] = useState(false);
   const [lastResult, setLastResult] = useState<OrderResult | null>(null);
+  const [achievementPopup, setAchievementPopup] = useState<Achievement | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>();
+  const achievementQueue = useRef<Achievement[]>([]);
+  const isShowingAchievement = useRef(false);
 
   // Persist state
   useEffect(() => {
@@ -73,6 +78,63 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     setGoldFlash(true);
     setTimeout(() => setGoldFlash(false), 500);
   }, []);
+
+  const showNextAchievement = useCallback(() => {
+    if (achievementQueue.current.length === 0) {
+      isShowingAchievement.current = false;
+      return;
+    }
+    const next = achievementQueue.current.shift()!;
+    setAchievementPopup(next);
+    isShowingAchievement.current = true;
+  }, []);
+
+  const dismissAchievement = useCallback(() => {
+    setAchievementPopup(null);
+    setTimeout(showNextAchievement, 300);
+  }, [showNextAchievement]);
+
+  const checkAchievements = useCallback((s: GameState): GameState => {
+    let newState = s;
+    const newlyUnlocked: Achievement[] = [];
+
+    for (const ach of ACHIEVEMENTS) {
+      if (newState.unlockedAchievements.includes(ach.id)) continue;
+
+      let unlocked = false;
+      switch (ach.category) {
+        case 'revenue':
+          unlocked = newState.totalEarned >= ach.target;
+          break;
+        case 'topping':
+          unlocked = newState.unlockedToppings.length >= ach.target;
+          break;
+        case 'shop':
+          unlocked = newState.shopLevel >= ach.target;
+          break;
+      }
+
+      if (unlocked) {
+        newlyUnlocked.push(ach);
+        newState = {
+          ...newState,
+          gold: newState.gold + ach.reward,
+          unlockedAchievements: [...newState.unlockedAchievements, ach.id],
+        };
+      }
+    }
+
+    if (newlyUnlocked.length > 0) {
+      for (const ach of newlyUnlocked) {
+        achievementQueue.current.push(ach);
+      }
+      if (!isShowingAchievement.current) {
+        showNextAchievement();
+      }
+    }
+
+    return newState;
+  }, [showNextAchievement]);
 
   const startNewDay = useCallback(() => {
     setState(prev => {
@@ -142,12 +204,12 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         };
       }
 
-      return updatedState;
+      return checkAchievements(updatedState);
     });
 
     flashGold();
     return result;
-  }, [activeOrder, state.shopLevel, flashGold]);
+  }, [activeOrder, state.shopLevel, flashGold, checkAchievements]);
 
   const buyTopping = useCallback((topping: Topping, cost: number): boolean => {
     if (state.gold < cost) {
@@ -158,15 +220,18 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       showToast('已经拥有这个配料了');
       return false;
     }
-    setState(prev => ({
-      ...prev,
-      gold: prev.gold - cost,
-      unlockedToppings: [...prev.unlockedToppings, topping],
-    }));
+    setState(prev => {
+      const newState = {
+        ...prev,
+        gold: prev.gold - cost,
+        unlockedToppings: [...prev.unlockedToppings, topping],
+      };
+      return checkAchievements(newState);
+    });
     flashGold();
     showToast(`解锁了「${topping}」！`);
     return true;
-  }, [state.gold, state.unlockedToppings, showToast, flashGold]);
+  }, [state.gold, state.unlockedToppings, showToast, flashGold, checkAchievements]);
 
   const upgradeShop = useCallback((): boolean => {
     const nextLevel = state.shopLevel + 1;
@@ -179,21 +244,27 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       showToast('金币不足！');
       return false;
     }
-    setState(prev => ({
-      ...prev,
-      gold: prev.gold - upgrade.cost,
-      shopLevel: nextLevel,
-    }));
+    setState(prev => {
+      const newState = {
+        ...prev,
+        gold: prev.gold - upgrade.cost,
+        shopLevel: nextLevel,
+      };
+      return checkAchievements(newState);
+    });
     flashGold();
     showToast(`店铺升级为「${upgrade.name}」！`);
     return true;
-  }, [state.gold, state.shopLevel, showToast, flashGold]);
+  }, [state.gold, state.shopLevel, showToast, flashGold, checkAchievements]);
 
   const resetGame = useCallback(() => {
     setState({ ...DEFAULT_STATE, lastPlayTime: Date.now() });
     setPage('shop');
     setActiveOrder(null);
     setLastResult(null);
+    setAchievementPopup(null);
+    achievementQueue.current = [];
+    isShowingAchievement.current = false;
     showToast('游戏已重置');
   }, [showToast]);
 
@@ -206,6 +277,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       showToast, toast, goldFlash,
       lastResult, setLastResult,
       resetGame,
+      achievementPopup, dismissAchievement,
     }}>
       {children}
     </GameContext.Provider>

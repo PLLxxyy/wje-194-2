@@ -1,4 +1,4 @@
-import { TeaBase, Topping, GameState } from './types';
+import { TeaBase, Topping, GameState, Achievement } from './types';
 
 export const TEA_BASES: TeaBase[] = ['红茶', '绿茶', '乌龙'];
 
@@ -44,6 +44,23 @@ export function getIceLabel(val: number): string {
   return ICE_LABELS[3];
 }
 
+export const ACHIEVEMENTS: Achievement[] = [
+  { id: 'revenue_100',   name: '初出茅庐',   description: '累计收入达到 100 金币', category: 'revenue', target: 100,   reward: 30,  icon: '💰' },
+  { id: 'revenue_500',   name: '小有积蓄',   description: '累计收入达到 500 金币', category: 'revenue', target: 500,   reward: 80,  icon: '💵' },
+  { id: 'revenue_2000',  name: '财源广进',   description: '累计收入达到 2000 金币', category: 'revenue', target: 2000, reward: 200, icon: '💎' },
+  { id: 'revenue_5000',  name: '富甲一方',   description: '累计收入达到 5000 金币', category: 'revenue', target: 5000, reward: 500, icon: '👑' },
+  { id: 'revenue_10000', name: '奶茶大亨',   description: '累计收入达到 10000 金币', category: 'revenue', target: 10000, reward: 1000, icon: '🏆' },
+
+  { id: 'topping_2', name: '配料新手', description: '解锁 2 种配料', category: 'topping', target: 2, reward: 50,  icon: '🧋' },
+  { id: 'topping_4', name: '配料达人', description: '解锁 4 种配料', category: 'topping', target: 4, reward: 150, icon: '🍡' },
+  { id: 'topping_6', name: '配料大师', description: '解锁全部 6 种配料', category: 'topping', target: 6, reward: 300, icon: '🌟' },
+
+  { id: 'shop_2', name: '温馨小店',  description: '店铺升级到 2 级', category: 'shop', target: 2, reward: 100, icon: '🏪' },
+  { id: 'shop_3', name: '时尚茶饮店', description: '店铺升级到 3 级', category: 'shop', target: 3, reward: 250, icon: '🏬' },
+  { id: 'shop_4', name: '精品茶室',  description: '店铺升级到 4 级', category: 'shop', target: 4, reward: 500, icon: '🏛️' },
+  { id: 'shop_5', name: '旗舰殿堂',  description: '店铺升级到 5 级', category: 'shop', target: 5, reward: 1000, icon: '🏰' },
+];
+
 export const DEFAULT_STATE: GameState = {
   gold: 50,
   day: 1,
@@ -56,6 +73,7 @@ export const DEFAULT_STATE: GameState = {
   history: [],
   reviews: [],
   lastPlayTime: Date.now(),
+  unlockedAchievements: [],
 };
 
 export const ORDERS_PER_DAY = 6;
